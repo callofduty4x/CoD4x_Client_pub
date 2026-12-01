@@ -7,6 +7,7 @@
 #include "ui_shared.h"
 #include "sys_patch.h"
 #include "callbacks.h"
+#include "stringed_public.h"
 
 #include <windows.h>
 #include <stdlib.h>
@@ -174,6 +175,7 @@ void UI_DoServerRefresh();
 void UI_StopServerRefresh();
 qboolean REGPARM(1) Sys_DirectoryHasContent(const char *dir);
 void CG_GetClientName_Stub(int, char*);
+void CG_GetClientDisplayName_Stub(int, char*);
 void CG_DrawFollow(int);
 void __cdecl CG_ProcessClientNoteTracks(int, unsigned int clientNum);
 void __cdecl Material_Init();
@@ -1027,6 +1029,10 @@ void Patch_Other(){
 
 	SetJump(0x42D770, CG_DrawOverheadNames);
 	SetJump(0x475FB0, CG_GetClientName_Stub);
+	// CG_Obituary formats the victim and attacker names for the HUD.
+	SetCall(0x435761, CG_GetClientDisplayName_Stub);
+	SetCall(0x4357DA, CG_GetClientDisplayName_Stub);
+	SetCall(0x43823D, SEH_LocalizeGameTextMessage);
     SetCall(0x438cad, CG_HudGetClientName);
 
   Com_Memset((void*)0x438ca6, NOP, 5);

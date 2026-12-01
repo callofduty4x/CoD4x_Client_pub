@@ -1098,6 +1098,7 @@ void CG_ClearAngles(); //For the antinorecoil
 void CG_SetClientDataX(int clnum, const char* name, const char* clantag);
 int CG_GetClientNum();
 const char* CG_GetUsernameX(int clnum);
+const char *CG_LocalizePlayerName(const char *name, char *displayName, int displaySize);
 const char* CG_GetClantag(int clnum);
 qboolean CG_DObjGetWorldTagPos(cpose_t *pose, DObj_t* obj, uint32_t tag, float *pos);
 void CG_RelativeTeamColor(int clientnum, const char *prefix, float *color);

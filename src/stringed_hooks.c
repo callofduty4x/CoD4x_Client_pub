@@ -4,6 +4,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <windows.h>
 
 
 #define BYTE1(x)   BYTEn(x,  1)         // byte 1 (counting from 0)
@@ -149,6 +150,86 @@ const char *SEH_StringEd_GetString(const char *findentry)
 }
 
 #define MAX_TOKENBUF_SZ 1024
+
+enum { RUSSIAN_LANGUAGE = 6, CYRILLIC_CODE_PAGE = 1251 };
+
+int SEH_EncodeCyrillicText(const char *input, int inputLength, char *output, int outputSize)
+{
+    wchar_t decoded[MAX_TOKENBUF_SZ];
+    BOOL usedDefault;
+
+    if (SEH_GetCurrentLanguage() != RUSSIAN_LANGUAGE)
+    {
+        return 0;
+    }
+
+    int decodedLength = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input, inputLength,
+                                         decoded, ARRAY_LEN(decoded));
+    // Leave ASCII and legacy byte strings intact. Use Windows-1251 only when
+    // valid UTF-8 contains Cyrillic and all characters can be represented.
+    for (int i = 0; i < decodedLength; ++i)
+    {
+        if (decoded[i] >= 0x0400 && decoded[i] <= 0x04FF)
+        {
+            int written = WideCharToMultiByte(CYRILLIC_CODE_PAGE, WC_NO_BEST_FIT_CHARS, decoded,
+                                             decodedLength, output, outputSize, NULL, &usedDefault);
+            return written && !usedDefault ? written : 0;
+        }
+    }
+    return 0;
+}
+
+static const char *SEH_PrepareGameText(const char *input, char *output, int outputSize)
+{
+    enum { LOCALIZED = 20, RAW = 21 };
+    bool localized = true;
+    char *start = output;
+
+    if (SEH_GetCurrentLanguage() != RUSSIAN_LANGUAGE || strlen(input) >= (size_t)outputSize)
+    {
+        return input;
+    }
+
+    while (*input)
+    {
+        size_t length = strcspn(input, "\x14\x15\x16");
+        int written = 0;
+        if (!localized && length)
+        {
+            written = SEH_EncodeCyrillicText(input, length, output, outputSize - (output - start) - 1);
+        }
+        if (written)
+        {
+            output += written;
+        }
+        else
+        {
+            memcpy(output, input, length);
+            output += length;
+        }
+
+        input += length;
+        if (*input)
+        {
+            // Copy the original localization and formatting markers verbatim.
+            if (*input == LOCALIZED || *input == RAW)
+            {
+                localized = *input == LOCALIZED;
+            }
+            *output++ = *input++;
+        }
+    }
+    *output = '\0';
+    return start;
+}
+
+const char *SEH_LocalizeGameTextMessage(const char *input, const char *type, enum msgLocErrType_t errType)
+{
+    const char *(__cdecl *localize)(const char *, const char *, enum msgLocErrType_t) = (void *)0x538D30;
+    char normalized[MAX_TOKENBUF_SZ];
+
+    return localize(SEH_PrepareGameText(input, normalized, sizeof(normalized)), type, errType);
+}
 
 int SEH_GetLocalizedTokenReference(char *token, const char *reference, const char *messageType, enum msgLocErrType_t errType)
 {

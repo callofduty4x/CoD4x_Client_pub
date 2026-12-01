@@ -8,6 +8,8 @@ enum msgLocErrType_t {
 
 unsigned int  SEH_DecodeLetter(unsigned char firstChar, unsigned char secondChar, int *usedCount);
 const char*   SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszMessageType, enum msgLocErrType_t errType);
+const char*   SEH_LocalizeGameTextMessage(const char *input, const char *type, enum msgLocErrType_t errType);
+int           SEH_EncodeCyrillicText(const char *input, int inputLength, char *output, int outputSize);
 const char*   SEH_StringEd_GetString(const char *pszReference);
 int           SEH_GetCurrentLanguage();
 int           SEH_PrintStrlen(const char *string);
