@@ -272,7 +272,7 @@ int __cdecl SetupPulseFXVars(const char *text, int maxLength, int renderFlags, i
 }
 
 
-static const int color_table[17] =
+static const uint32_t color_table[17] =
 {
   4278190080,
   4281545727,
@@ -306,9 +306,40 @@ char __cdecl ColorIndex(char c)
   return c;
 }
 
-void __cdecl RB_LookupColor(char c, char *color)
+/* ^: cycles through the HSV hue wheel, with full saturation and value.
+ * Use a 160 ms hue step (256 steps per cycle). */
+static uint32_t RB_RainbowColor(uint32_t milliseconds)
+{
+  const uint32_t hue = (milliseconds / 160u) & 255u;
+  const uint32_t wheel = hue * 6u;
+  const uint32_t up = wheel & 255u;
+  const uint32_t down = 255u - up;
+  uint32_t r, g, b;
+
+  switch (wheel >> 8)
+  {
+    case 0: r = 255u; g = up;   b = 0u;   break;
+    case 1: r = down; g = 255u; b = 0u;   break;
+    case 2: r = 0u;   g = 255u; b = up;   break;
+    case 3: r = 0u;   g = down; b = 255u; break;
+    case 4: r = up;   g = 0u;   b = 255u; break;
+    default:r = 255u; g = 0u;   b = down; break;
+  }
+
+  /* RB_LookupColor returns bytes in RGBA order on little-endian x86. */
+  return r | (g << 8) | (b << 16) | 0xff000000u;
+}
+
+void __cdecl RB_LookupColorAtTime(char c, char *color, uint32_t milliseconds)
 {
   int ci;
+
+  if ( c == COLOR_RAINBOW )
+  {
+    uint32_t rainbow = RB_RainbowColor(milliseconds);
+    memcpy(color, &rainbow, sizeof(rainbow));
+    return;
+  }
 
   if ( c == '8' )
   {
@@ -340,6 +371,22 @@ void __cdecl RB_LookupColor(char c, char *color)
   }
 }
 
+
+void __cdecl RB_LookupColor(char c, char *color)
+{
+  RB_LookupColorAtTime(c, color, (uint32_t)Sys_Milliseconds());
+}
+
+/* Palette colours are RGBA bytes; D3D text vertices use packed ARGB.
+ * Preserve the caller's alpha (HUD fade, menu transparency, etc.). */
+uint32_t RB_TextColorAtTime(char c, unsigned char alpha, uint32_t milliseconds)
+{
+  uint32_t packed;
+  const unsigned char *rgba = (const unsigned char *)&packed;
+  RB_LookupColorAtTime(c, (char *)&packed, milliseconds);
+  return ((uint32_t)alpha << 24) | ((uint32_t)rgba[0] << 16) |
+         ((uint32_t)rgba[1] << 8) | (uint32_t)rgba[2];
+}
 
 unsigned int __cdecl RB_ProcessLetterColor(unsigned int color, unsigned int letter)
 {

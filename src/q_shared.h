@@ -501,7 +501,9 @@ extern  vec4_t		colorWhiteFaded;
 
 
 #define Q_COLOR_ESCAPE	'^'
-#define Q_IsColorString(p)	((p) && *(p) == Q_COLOR_ESCAPE && *((p)+1) && *((p)+1) >= '0' && *((p)+1) <= '@') // ^[0-@]
+/* All in-game text consumers use the same palette, including ^:. */
+#define Q_IsColorCode(c) ((unsigned int)((unsigned char)(c) - '0') <= (unsigned int)('@' - '0'))
+#define Q_IsColorString(p) ((p) && *(p) == Q_COLOR_ESCAPE && Q_IsColorCode((p)[1]))
 
 #define COLOR_BLACK	'0'
 #define COLOR_RED	'1'
@@ -521,6 +523,8 @@ extern  vec4_t		colorWhiteFaded;
 #define S_COLOR_CYAN	"^5"
 #define S_COLOR_MAGENTA	"^6"
 #define S_COLOR_WHITE	"^7"
+#define COLOR_RAINBOW	':'
+#define S_COLOR_RAINBOW	"^:"
 /*
 extern vec4_t	g_color_table[8];
 */

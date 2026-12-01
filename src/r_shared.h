@@ -661,6 +661,8 @@ int __cdecl SetupCOD7DecodeFXVars(const char *text, int maxLength, int fxBirthTi
 int __cdecl SetupPulseFXVars(const char *text, int maxLength, int renderFlags, int fxBirthTime, int fxLetterTime, int fxDecayStartTime, int fxDecayDuration, bool *resultDrawRandChar, int *resultRandSeed, int *resultMaxLength, bool *resultDecaying, int *resultdecayTimeElapsed);
 unsigned int __cdecl RB_ProcessLetterColor(unsigned int color, unsigned int letter);
 void __cdecl RB_LookupColor(char c, char *color);
+void __cdecl RB_LookupColorAtTime(char c, char *color, uint32_t milliseconds);
+uint32_t RB_TextColorAtTime(char c, unsigned char alpha, uint32_t milliseconds);
 void __cdecl RotateXY(float cosAngle, float sinAngle, float pivotX, float pivotY, float x, float y, float *outX, float *outY);
 signed int __cdecl ModulateByteColors(char colorA, char colorB);
 void __cdecl GetShiftColor(GfxColor targetColor, int fxBirthTime, int fxDecayStart, int fxDecayDuration, GfxColor startColor, GfxColor *shiftColor);

@@ -92,7 +92,7 @@ int R_TextWidth(const char *text, signed int maxChars, Font_t *font)
     {
       lineWidth = 0;
     }
-    else if ( decodedLetter == '^' && *text != '^' && (*text >= '0' && *text <= '@'))
+    else if ( decodedLetter == Q_COLOR_ESCAPE && Q_IsColorCode(*text))
     {
       ++text;
     }
@@ -764,7 +764,8 @@ void __cdecl DrawText2D(const char *text, float x, float y, float w, struct Font
   Glyph *glyphOriginal;
   int tempSeed;
   float iconWidth;
-  GfxColor lookupColor;
+  /* Sample once per draw, so repeated codes and glow passes agree. */
+  const uint32_t colorTime = (uint32_t)Sys_Milliseconds();
   const char *altColorTwo;
   bool drawExtraFxChar;
   Glyph *glyph;
@@ -972,7 +973,7 @@ void __cdecl DrawText2D(const char *text, float x, float y, float w, struct Font
         fadeAlpha = 0;
         drawExtraFxChar = 0;
         extraFxChar = 0;
-        if ( letter == '^' && curText && *curText != '^' && *curText >= '0' && *curText <= '@' )
+        if ( letter == Q_COLOR_ESCAPE && curText && Q_IsColorCode(*curText) )
         {
           subtitleAllowGlow = 0;
           if ( (unsigned char)ColorIndex(*curText) == (unsigned char)ColorIndex(55) )
@@ -988,8 +989,7 @@ void __cdecl DrawText2D(const char *text, float x, float y, float w, struct Font
           }
           else
           {
-            RB_LookupColor(*curText, (char*)lookupColor.array);
-            currentColor.packed = ((unsigned char)color.array[3] << 24) | (unsigned char)lookupColor.array[2] | ((unsigned char)lookupColor.array[1] << 8) | ((unsigned char)lookupColor.array[0] << 16);
+            currentColor.packed = RB_TextColorAtTime(*curText, (unsigned char)color.array[3], colorTime);
           }
           ++curText;
           count += 2;
@@ -1164,8 +1164,7 @@ void __cdecl DrawText2D(const char *text, float x, float y, float w, struct Font
                 }
                 if ( shiftColorOn )
                 {
-                  RB_LookupColor(shiftColorTarget, (char *)&targetColor);
-                  targetColor.packed = ((unsigned __int8)finalColor.array[3] << 24) | (unsigned __int8)targetColor.array[2] | ((unsigned __int8)targetColor.array[1] << 8) | ((unsigned __int8)targetColor.array[0] << 16);
+                  targetColor.packed = RB_TextColorAtTime(shiftColorTarget, (unsigned char)finalColor.array[3], colorTime);
                   GetShiftColor(targetColor, fxBirthTime, fxRedactDecayDuration + fxRedactDecayStartTime, fxRedactDecayDuration, finalColor, &shiftColor);
                   finalColor.packed = shiftColor.packed;
                 }
