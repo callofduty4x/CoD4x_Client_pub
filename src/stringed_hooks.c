@@ -125,7 +125,7 @@ int __cdecl SEH_PrintStrlen(const char *string)
   while ( *p )
   {
     c = SEH_ReadCharFromString(&p);
-    if ( c == '^' && p && *p != '^' && *p >= '0' && *p <= '@' )
+    if ( c == Q_COLOR_ESCAPE && p && Q_IsColorCode(*p) )
     {
       ++p;
     }
