@@ -601,6 +601,11 @@ void CG_Respawn(/*int localClientNum*/)
 
 gameClientDataX_t gameClientDataX[64];
 
+const char *CG_LocalizePlayerName(const char *name, char *displayName, int displaySize)
+{
+  return SEH_EncodeCyrillicText(name, -1, displayName, displaySize) ? displayName : name;
+}
+
 const char* CG_GetUsernameX(int clnum)
 {
 	return gameClientDataX[clnum].name;
@@ -683,6 +688,7 @@ qboolean CG_GetClientClantag(int index, char *buf, int size)
 qboolean CG_GetClientName(int index, char *buf, int size)
 {
 	const char* name;
+	char displayName[64];
 
 	*buf = 0;
 
@@ -695,7 +701,7 @@ qboolean CG_GetClientName(int index, char *buf, int size)
 	{
 		name = cg.bgs.clientinfo[index].name;
 	}else{
-		name = CG_GetUsernameX(index);
+		name = CG_LocalizePlayerName(CG_GetUsernameX(index), displayName, sizeof(displayName));
 	}
 
     Q_strncpyz(buf, name, size);
@@ -723,6 +729,11 @@ qboolean CG_GetClientNameIW(int index, char *buf)
     Q_strncpyz(buf, name, 38);
     return qtrue;
 
+}
+
+qboolean CG_GetClientDisplayNameIW(int index, char *buf)
+{
+	return CG_GetClientName(index, buf, 38);
 }
 
 void CG_HudGetClientName(char* hudname, int clientnum, int size)

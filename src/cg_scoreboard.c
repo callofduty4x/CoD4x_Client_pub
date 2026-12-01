@@ -370,6 +370,7 @@ float CG_DrawClientScore(int localClientNum, float *argcolor, float y, score_t *
   float hstart, width;
   Font_t* font;
   const char* name, *clantag;
+  char displayName[64];
   float scale, clantagwidth;
   dy = y;
 
@@ -431,7 +432,7 @@ float CG_DrawClientScore(int localClientNum, float *argcolor, float y, score_t *
 		scoreitemCount = 8;
 	}
   }else{
-	name = CG_GetUsernameX(score->client);
+	name = CG_LocalizePlayerName(CG_GetUsernameX(score->client), displayName, sizeof(displayName));
 	clantag = CG_GetClantag(score->client);
 	if ( sbPingText )
 	{

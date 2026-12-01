@@ -1944,6 +1944,20 @@ O_CG_GetClientName dd CG_GetClientNameIW
 
 
 SECTION .text
+global CG_GetClientDisplayName_Stub
+extern CG_GetClientDisplayNameIW
+CG_GetClientDisplayName_Stub:
+	mov eax, [esp+4]
+	push eax
+	push esi
+	call dword [O_CG_GetClientDisplayName]
+	add esp, 8
+	ret
+SECTION .rodata
+O_CG_GetClientDisplayName dd CG_GetClientDisplayNameIW
+
+
+SECTION .text
 global UI_DrawGameTypeString_Stub
 extern UI_DrawGameTypeString
 UI_DrawGameTypeString_Stub:
