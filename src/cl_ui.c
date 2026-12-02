@@ -176,10 +176,7 @@ void LAN_GetServerInfo( int source, int n, char *buf, int buflen ) {
 	FastInfo_SetValueForKey( info, "kc", tostring( server->kc));
 	FastInfo_SetValueForKey( info, "hc", tostring( server->hardcore));
 	FastInfo_SetValueForKey( info, "od", tostring( server->od));
-	if(server->game[0] && Q_stricmp(server->game, "main"))
-	{
-		FastInfo_SetValueForKey( info, "mod", "1");
-	}
+	FastInfo_SetValueForKey( info, "mod", server->mod ? "1" : "0");
 	FastInfo_SetValueForKey( info, "hw", tostring( server->hw));
 	FastInfo_SetValueForKey( info, "dom", tostring( server->dom));
 	FastInfo_SetValueForKey( info, "voice", tostring( server->voice));
@@ -237,6 +234,7 @@ int CLUI_AddServer(const char* hostname, const char* serveradrstring)
 	Q_strncpyz(cls.favoriteServers[cls.numFavoriteServers].hostName, hostname, sizeof(cls.favoriteServers[cls.numFavoriteServers].hostName));
 	cls.favoriteServers[cls.numFavoriteServers].visible = 1;
 	cls.favoriteServers[cls.numFavoriteServers].serveralive = 0;
+	cls.favoriteServers[cls.numFavoriteServers].mod = 0;
 	cls.numFavoriteServers++;
 	return 1;
 }
