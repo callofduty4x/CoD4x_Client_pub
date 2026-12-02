@@ -1365,6 +1365,7 @@ void CL_InitServerInfo(serverInfo_t *server, netadr_t adr)
   server->minPing = 0;
   server->ping = -1;
   server->game[0] = 0;
+  server->mod = 0;
   server->gameType[0] = 0;
   server->netType = 0;
   server->allowAnonymous = 0;
@@ -2026,6 +2027,14 @@ void CL_SetServerInfo( serverInfo_t *server, const char *info, int ping )
       server->maxClients = atoi(Info_ValueForKey(info, "sv_maxclients"));
    	  Q_strncpyz(server->game, Info_ValueForKey(info, "game"), sizeof(server->game));
    	  Q_strncpyz(server->gameType, Info_ValueForKey(info, "gametype"), sizeof(server->gameType));
+      /* The explicit server flag takes precedence over the mod directory. */
+      s = Info_ValueForKey(info, "mod");
+      if (s[0] == '0' && s[1] == '\0')
+        server->mod = 0;
+      else if (s[0] == '1' && s[1] == '\0')
+        server->mod = 1;
+      else
+        server->mod = (server->game[0] && Q_stricmp(server->game, "main"));
       server->netType = atoi(Info_ValueForKey(info, "nettype"));
       server->minPing = atoi(Info_ValueForKey(info, "minping"));
       server->maxPing = atoi(Info_ValueForKey(info, "maxping"));
@@ -2298,6 +2307,8 @@ void CL_SetTSourceServerInfo( serverInfo_t *server, queryinfo_t* query, int ping
       server->maxClients = query->maxclients;
    	  Q_strncpyz(server->game, query->gamemoddir, sizeof(server->game));
    	  Q_strncpyz(server->gameType, query->gametype, sizeof(server->gameType));
+      /* A2S_INFO has no explicit ranked flag: retain the legacy fallback. */
+      server->mod = (server->game[0] && Q_stricmp(server->game, "main"));
       server->netType = 0;
       server->minPing = -1;
       server->maxPing = -1;
@@ -2407,6 +2418,7 @@ void CL_SourceEngineQueryInfoPacket( netadr_t *from, msg_t *msg ){
 	cls.localServers[i].minPing = 0;
 	cls.localServers[i].ping = -1;
 	cls.localServers[i].game[0] = '\0';
+	cls.localServers[i].mod = 0;
 	cls.localServers[i].gameType[0] = '\0';
 	cls.localServers[i].netType = from->type;
 	cls.localServers[i].allowAnonymous = 0;
@@ -2497,6 +2509,7 @@ void CL_ServerInfoPacket( netadr_t *from, msg_t *msg) {
 	cls.localServers[i].minPing = 0;
 	cls.localServers[i].ping = -1;
 	cls.localServers[i].game[0] = '\0';
+	cls.localServers[i].mod = 0;
 	cls.localServers[i].gameType[0] = '\0';
 	cls.localServers[i].netType = from->type;
 	cls.localServers[i].allowAnonymous = 0;
@@ -4716,10 +4729,8 @@ qboolean REGPARM(1) CL_UpdateDirtyPings(unsigned int source)
 		{
 			if ( !servers[curIndex].queryTime )
 			{
-				if(cls.pingUpdateSource == AS_GLOBAL )
-					NET_OutOfBandPrint(NS_CLIENT, &servers[curIndex].adr, "TSource Engine Query xxx");
-				else
-					NET_OutOfBandPrint(NS_CLIENT, &servers[curIndex].adr, "getinfo xxx");
+				/* getinfo includes the explicit mod flag; A2S_INFO does not. */
+				NET_OutOfBandPrint(NS_CLIENT, &servers[curIndex].adr, "getinfo xxx");
 
 				curTime = Sys_Milliseconds();
 				servers[curIndex].queryTime = curTime;
