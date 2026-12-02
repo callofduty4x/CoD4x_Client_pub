@@ -38,6 +38,8 @@ void Voice_IncomingVoiceData(int clnum, byte* voicedata, int size);
 int SND_PlayLocalSoundAliasByName(int localClientNum, const char *alias);
 void SND_StopBackground(int track, int fadetime);
 void SND_StopAmbient(int fadetime);
+qboolean SND_AmbientCanStart(void);
+qboolean SND_AmbientHasStreams(void);
 void SND_UnpauseSounds();
 void SND_PauseSounds();
 void SND_InitDirectSoundHandle(HWND hWnd);

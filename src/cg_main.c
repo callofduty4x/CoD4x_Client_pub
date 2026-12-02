@@ -15,6 +15,7 @@
 #include "stringed_public.h"
 
 #include <stdbool.h>
+#include <limits.h>
 
 cvar_t* debug_show_viewpos;
 cvar_t* cg_zoom_sensitivity_ratio;
@@ -72,50 +73,139 @@ cgs_t *__cdecl CG_GetLocalClientStaticGlobals(int localClientNum)
 
 }
 
-/*
-Not used, needed and bugged
+/* CS_AMBIENT holds the server's desired ambient alias and fade end time.
+ * Do not retain asset pointers or an alias from a previous gamestate. */
+#define CS_AMBIENT 821
+#define AMBIENT_RETRY_MS 250u
+#define AMBIENT_MAX_ATTEMPTS 8
+
+static qboolean ambientRecoveryPending;
+static uint32_t ambientRecoveryLastAttempt;
+static int ambientRecoveryAttempts;
+static int ambientRecoveryClient;
+
+void CG_ResetAmbientRecovery(void)
+{
+  ambientRecoveryPending = qfalse;
+  ambientRecoveryAttempts = 0;
+}
+
+void CG_QueueAmbientRecovery(int localClientNum)
+{
+  ambientRecoveryPending = qtrue;
+  ambientRecoveryClient = localClientNum;
+  ambientRecoveryLastAttempt = (uint32_t)Sys_Milliseconds();
+  ambientRecoveryAttempts = 0;
+}
+
+static void CG_ApplyAmbient(int localClientNum)
+{
+  const char *cs = CL_GetConfigString(CS_AMBIENT);
+  char soundname[MAX_STRING_CHARS];
+  snd_alias_list_t *list;
+  snd_alias_t *alias;
+  int64_t remaining;
+  int fadetime = 0;
+
+  /* t is an absolute game time, not the duration of a frame. */
+  remaining = (int64_t)strtol(Info_ValueForKey(cs, "t"), NULL, 10) - cg.time;
+  if (cg.time && remaining > 0)
+  {
+    fadetime = remaining > INT_MAX ? INT_MAX : (int)remaining;
+  }
+  Q_strncpyz(soundname, Info_ValueForKey(cs, "n"), sizeof(soundname));
+  if (!soundname[0])
+  {
+    SND_StopAmbient(fadetime);
+    return;
+  }
+
+  list = Com_FindSoundAlias(soundname);
+  if (!list || !list->head || list->count <= 0)
+  {
+    return;
+  }
+  alias = _Com_PickSoundAliasFromList(list);
+  if (!alias || !alias->soundFile)
+  {
+    return;
+  }
+  SND_PlayAmbientAlias(alias, localClientNum, fadetime);
+}
 
 void CG_StartAmbient(int localClientNum)
 {
-  char *soundname;
-  int fadetime;
-  snd_alias_list_t *list;
-  snd_alias_t *sndalias;
-  const char* cs;
-
-
-  cs = CL_GetConfigString(821);
-  soundname = Info_ValueForKey(cs, "n");
-  fadetime = atol(Info_ValueForKey(cs, "t")) - cgArray.frametime;
-
-  Com_Printf("^6CG_StartAmbient() Fadetime: %d\n", fadetime);
-
-  if ( fadetime < 0 || !cgArray.frametime )
+  /* An explicit ambientStop must cancel pending recovery, even during a fade. */
+  if (!Info_ValueForKey(CL_GetConfigString(CS_AMBIENT), "n")[0])
   {
-    fadetime = 0;
+    CG_ResetAmbientRecovery();
+    CG_ApplyAmbient(localClientNum);
+    return;
   }
-
-  if ( strlen(soundname) )
+  if (ambientRecoveryPending ||
+      (clientUIActives.state == CA_ACTIVE && !SND_AmbientCanStart()))
   {
-        Com_Printf("CG_StartAmbient(): Play sound %s\n", soundname);
-
-    list = Com_FindSoundAlias(soundname);
-        if(list == NULL)
-                Com_Printf("CG_StartAmbient(): list=NULL\n");
-    sndalias = _Com_PickSoundAliasFromList(list);
-        if(sndalias == NULL)
-                Com_Printf("CG_StartAmbient(): sndalias=NULL\n");
-        SND_PlayAmbientAlias(sndalias, localClientNum, fadetime);
+    CG_QueueAmbientRecovery(localClientNum);
+    return;
   }
-  else
-  {
-        Com_Printf("CG_StartAmbient(): Stoping all ambient sounds\n");
-        SND_StopAmbient(fadetime);
-  }
-  Com_Printf("^6End of CG_StartAmbient()\n");
+  CG_ApplyAmbient(localClientNum);
 }
 
-*/
+/* The mixer also stops all sounds when the script fades global sound to zero
+ * (both instant and timed fades). Restore only ambient requested by the
+ * current gamestate, after the mixer is unmuted; never change its volume. */
+void CG_StopSoundsForAmbientFade(int flags)
+{
+  SND_StopSounds(flags);
+  if (Sys_IsMainThread() && clientUIActives.state == CA_ACTIVE &&
+      !ambientRecoveryPending && Info_ValueForKey(CL_GetConfigString(CS_AMBIENT), "n")[0])
+  {
+    CG_QueueAmbientRecovery(0);
+  }
+}
+
+/* Called on the main thread after the game has rendered/processed server
+ * commands and updated the mixer. Wait while paused or faded out, and limit
+ * retries if the alias/stream cannot be opened. */
+void CG_UpdateAmbientRecovery(void)
+{
+  uint32_t now;
+  const char *soundname;
+
+  if (!ambientRecoveryPending || clientUIActives.state != CA_ACTIVE)
+  {
+    return;
+  }
+  soundname = Info_ValueForKey(CL_GetConfigString(CS_AMBIENT), "n");
+  if (!soundname[0])
+  {
+    CG_ResetAmbientRecovery();
+    return;
+  }
+  if (!SND_AmbientCanStart())
+  {
+    return;
+  }
+  now = (uint32_t)Sys_Milliseconds();
+  if (now - ambientRecoveryLastAttempt < AMBIENT_RETRY_MS)
+  {
+    return;
+  }
+  /* Check after the mixer had time to update, including delayed stream opens. */
+  if ((ambientRecoveryAttempts > 0 && SND_AmbientHasStreams()) ||
+      ambientRecoveryAttempts >= AMBIENT_MAX_ATTEMPTS)
+  {
+    CG_ResetAmbientRecovery();
+    return;
+  }
+
+  ambientRecoveryLastAttempt = now;
+  ++ambientRecoveryAttempts;
+  /* Reopen the four ambient tracks, not music or other game sounds. */
+  SND_StopAmbient(0);
+  CG_ApplyAmbient(ambientRecoveryClient);
+}
+
 #ifndef OFFICIAL
 void Sec_MonitorGame(){}
 #endif

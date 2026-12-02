@@ -152,6 +152,8 @@ void UI_RegisterCvars();
 void Menus_Open();
 void Menus_Close();
 void CG_StartAmbient(int localClientNum);
+void CG_QueueAmbientRecovery(int localClientNum);
+void CG_StopSoundsForAmbientFade(int flags);
 void CL_SystemInfoChanged( void );
 qboolean FS_ResetPureServerIwds( );
 void CL_Vid_Restart_WithClNvidiaCleanup_f();
@@ -998,7 +1000,12 @@ void Patch_Other(){
 	SetCall(0x4FD0F7, FS_ResetPureServerIwds);
 	SetCall(0x46A64B, CL_Vid_Restart_WithClNvidiaCleanup_f);
 	//SetCall(0x45BFB4, DB_LoadXZoneForModLevel_Stub);
-	//SetJump(0x43F200, CG_StartAmbient);
+	SetJump(0x43F200, CG_StartAmbient);
+	// CG_MapRestart: let the stock stop run, then defer ambient reopening.
+	SetCall(0x44B459, CG_QueueAmbientRecovery);
+	// Instant and timed master-volume fades can stop ambient again.
+	SetCall(0x5C4ACF, CG_StopSoundsForAmbientFade);
+	SetCall(0x5C4F96, CG_StopSoundsForAmbientFade);
 
 
 	Com_Memset((void*)0x5A762E, NOP, 0x29);
