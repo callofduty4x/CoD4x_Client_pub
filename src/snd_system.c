@@ -227,8 +227,11 @@ static int lastVoiceChannel;
 
 
 
+void CG_ResetAmbientRecovery(void);
+
 void SND_StopAmbient_f()
 {
+	CG_ResetAmbientRecovery();
 	SND_StopAmbient(0);
 }
 
@@ -714,6 +717,33 @@ void SND_DisconnectListener()
 }
 
 
+
+/* These are the mixer fields used by the original 1.7 executable in
+ * SND_PauseSounds, SND_PlayAmbientAlias and the master-volume fade update.
+ * SND_IsInitialized() in this file checks VOICE, not the sound mixer. */
+qboolean SND_AmbientCanStart(void)
+{
+    return sndsystem.field_0 && !*(const byte*)0xCC8E252 &&
+           *(const float*)0xCC92278 > 0.0f &&
+           *(const float*)0xCC9227C > 0.0f;
+}
+
+qboolean SND_AmbientHasStreams(void)
+{
+    /* The current ambient bank starts at track 1 or 3 (channel 41 or 43).
+     * Match the engine's active-stream test and require a current alias. */
+    int bank = *(const int*)0xCC92EC0;
+    int channel;
+    uintptr_t offset;
+    if (!sndsystem.field_0 || (bank != 1 && bank != 3))
+    {
+        return qfalse;
+    }
+    channel = 40 + bank;
+    offset = (uintptr_t)channel * 0x8C;
+    return ((const uintptr_t*)0xCC120EC)[channel] != 0 &&
+           *(const uintptr_t*)(0xCC94498 + offset) != 0;
+}
 
 void SND_StopAmbient(int fadetime)
 {

@@ -1103,6 +1103,8 @@ qboolean CG_DObjGetWorldTagPos(cpose_t *pose, DObj_t* obj, uint32_t tag, float *
 void CG_RelativeTeamColor(int clientnum, const char *prefix, float *color);
 void __cdecl CL_GetRankIcon(int rank, int stringindex, Material **handle); //Imported
 void __cdecl CG_ConfigStringModified(int localClientNum);
+void CG_ResetAmbientRecovery(void);
+void CG_UpdateAmbientRecovery(void);
 double __cdecl CG_CornerDebugPrint(ScreenPlacement *sP, float posX, float posY, float labelWidth, const char *text, const char *label, const float *color);
 void CG_RegisterUserCvars();
 float CG_DrawViewpos(ScreenPlacement *scrPlace, float y);

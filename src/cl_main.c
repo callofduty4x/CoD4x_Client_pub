@@ -1292,6 +1292,8 @@ Called before parsing a gamestate
 */
 void CL_ClearState( void ) {
 
+	CG_ResetAmbientRecovery();
+
 // S_StopAllSounds();
 
 	Com_Memset( &cl, 0, 0x1B1BDC /*sizeof( clientActive_t )*/ );
@@ -8627,6 +8629,11 @@ void Scr_UpdateFrame()
         SND_PlayFXSounds();
         SND_UpdateLoopingSounds();
         SND_Update();
+    }
+
+    if (Sys_IsMainThread())
+    {
+        CG_UpdateAmbientRecovery();
     }
 
     SCR_DrawScreenField(v0);
