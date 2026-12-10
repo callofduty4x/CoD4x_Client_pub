@@ -192,6 +192,9 @@ void CL_DownloadLatestConfigurations();
 
 void CL_Vid_Restart_WithClNvidiaCleanup_f()
 {
+	UI_CloseAllMenusInternal(0);
+	SND_StopAmbient(0);
+	SND_StopSounds(0);
 	Sys_CleanUpNvd3d9Wrap();
 	CL_Vid_Restart_f();
 }
