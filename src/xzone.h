@@ -72,6 +72,10 @@ typedef enum{
         ASSET_TYPE_STRINGTABLE,
         ASSET_TYPE_COUNT
 }XAssetType;
+
+extern void *DB_XAssetPool[ASSET_TYPE_COUNT];
+extern int g_poolsize[ASSET_TYPE_COUNT];
+
 /*
 enum XAssetType
 {

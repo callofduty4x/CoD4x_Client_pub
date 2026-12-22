@@ -945,16 +945,18 @@ Material *__cdecl Material_FromHandle(Material *handle)
 
 qboolean __cdecl IsValidMaterialHandle(Material *const handle)
 {
-  if((int)handle < (int)0xFA4C98 || (int)handle >= (int)0xFCCC98 )
+  // The pool starts with its free list head, padded to the alignment of a material
+  Material *pool = (Material *)((byte *)DB_XAssetPool[ASSET_TYPE_MATERIAL] + 8);
+
+  if ( handle < pool || handle >= pool + g_poolsize[ASSET_TYPE_MATERIAL] )
   {
     return qfalse;
   }
-  int matoffset = (int)handle - 0xFA4C98;
-  if(matoffset % sizeof(Material) != 0)
+  if ( ((byte *)handle - (byte *)pool) % sizeof(Material) != 0 )
   {
     return qfalse;
   }
-  return handle && handle->info.name && *handle->info.name;
+  return handle->info.name && *handle->info.name;
 }
 
 
