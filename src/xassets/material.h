@@ -269,6 +269,9 @@ typedef struct __attribute__((aligned (8))) Material_s
 
 
 typedef Material Material_t;
+
+#define MAX_MATERIALS 4096
+
 Material* Material_RegisterHandle(const char* name, int track);
 qboolean Material_IsDefault(Material *);
 const char *__cdecl Material_GetName(Material *a1);

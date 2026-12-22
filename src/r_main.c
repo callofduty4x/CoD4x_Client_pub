@@ -3,6 +3,7 @@
 #include "r_shared.h"
 #include "xassets/gfxworld.h"
 #include "xzone.h"
+#include "sys_patch.h"
 
 #include <shellapi.h>
 
@@ -875,65 +876,97 @@ void __cdecl RB_BeginSurface(Material *material, MaterialTechniqueType techType)
   gfxCmdBufState.technique = material->techniqueSet->remappedTechniqueSet->techniques[techType];
 }
 
-/*
-#define MAX_MATERIALS 4096
+// rgp.sortedMaterials and the material hash table only hold 2048 entries and nothing checks that when
+// they are filled, so a bigger material pool needs both arrays moved out of the image.
+static Material *sortedMaterials[MAX_MATERIALS];
+static Material *materialHashTable[MAX_MATERIALS];
 
-Material *sortedMaterials[MAX_MATERIALS];
-Material* materialHashTable[MAX_MATERIALS];
-
-
-void R_PatchSortedMaterialEntry(unsigned int addr)
+static qboolean Material_HasDrawTechnique(const MaterialTechniqueSet *techset)
 {
-  *(Material***)addr = sortedMaterials;
+  int i;
+
+  if ( !techset )
+  {
+    return qfalse;
+  }
+  for ( i = 0; i < TECHNIQUE_COUNT; ++i )
+  {
+    if ( i != TECHNIQUE_UNLIT && techset->techniques[i] )
+    {
+      return qtrue;
+    }
+  }
+  return qfalse;
 }
 
-void R_PatchMaterialHashTableEntry(unsigned int addr)
+// A 2D material: it only has an unlit technique, so no draw surface is ever built from it.
+static qboolean Material_IsFlat(const Material *material)
 {
-  *(Material***)addr = materialHashTable;
+  const MaterialTechniqueSet *techset = material->techniqueSet;
+
+  if ( !techset )
+  {
+    return qfalse;
+  }
+  return !Material_HasDrawTechnique(techset) && !Material_HasDrawTechnique(techset->remappedTechniqueSet);
 }
 
+// GfxDrawSurf names a material by an 11 bit index into the sorted list. The 2D materials go last,
+// which leaves the first 2048 places to the materials that need one.
+static qboolean __cdecl Material_Compare(Material *a, Material *b)
+{
+  qboolean (__cdecl *Material_CompareStd)(Material *, Material *) = (void *)0x621250;
+  qboolean flat = Material_IsFlat(a);
+
+  if ( flat != Material_IsFlat(b) )
+  {
+    return !flat;
+  }
+  return Material_CompareStd(a, b);
+}
+
+// R_ClearGlobals wiped the two arrays together with rgp.
+static void *__cdecl R_ClearMaterials(void *globals, int value, size_t size)
+{
+  memset(sortedMaterials, 0, sizeof(sortedMaterials));
+  memset(materialHashTable, 0, sizeof(materialHashTable));
+  return memset(globals, value, size);
+}
 
 void R_PatchSortedMaterials()
 {
-  R_PatchSortedMaterialEntry(0x5f27c6);
-  R_PatchMaterialHashTableEntry(0x5f27de);
-  *(uint32_t*)0x5f27d6 = MAX_MATERIALS -1;
-  *(uint32_t*)0x5f2794 = MAX_MATERIALS -1;
-  *(uint32_t*)0x5f97eb = MAX_MATERIALS -1;
-  R_PatchSortedMaterialEntry(0x5f97f2);
-  *(uint32_t*)0x6029d3 = MAX_MATERIALS;
-  R_PatchSortedMaterialEntry(0x6029d8);
-  R_PatchSortedMaterialEntry(0x6029f2);
+  static const DWORD sortedMaterialsRefs[] = {
+    0x5f27c6, 0x5f97f2, 0x6029d8, 0x6029f2, 0x621722, 0x62173c, 0x648e1b, 0x648e74, 0x64900f
+  };
+  static const DWORD materialHashTableRefs[] = {
+    0x5f27de, 0x5f282f, 0x5f2987, 0x5f2997, 0x5f29e3, 0x5f2a2a, 0x5f2b12, 0x5f2bae, 0x5f2d32
+  };
+  int i;
+
+  for ( i = 0; i < ARRAY_LEN(sortedMaterialsRefs); ++i )
+  {
+    WriteSymbol(sortedMaterialsRefs[i], sortedMaterials);
+  }
+  for ( i = 0; i < ARRAY_LEN(materialHashTableRefs); ++i )
+  {
+    WriteSymbol(materialHashTableRefs[i], materialHashTable);
+  }
+
+  *(uint32_t*)0x5f27d6 = MAX_MATERIALS; // Material_Register: list full warning
+  *(uint32_t*)0x6029d3 = MAX_MATERIALS; // DB_EnumXAssets: capacity
   *(uint32_t*)0x62171d = MAX_MATERIALS;
-  R_PatchSortedMaterialEntry(0x621722);
-  R_PatchSortedMaterialEntry(0x62173C);
-  *(uint32_t*)0x648e0f = MAX_MATERIALS -1;
-  R_PatchSortedMaterialEntry(0x648e1b);
-  *(uint32_t*)0x648e6d = MAX_MATERIALS -1;
-  R_PatchSortedMaterialEntry(0x648e74);
-  *(uint32_t*)0x649005 = MAX_MATERIALS -1;
-  R_PatchSortedMaterialEntry(0x64900f);
-    
-  R_PatchMaterialHashTableEntry(0x5f282f);
-  R_PatchMaterialHashTableEntry(0x5f2987);
-  R_PatchMaterialHashTableEntry(0x5f2997);
-  R_PatchMaterialHashTableEntry(0x5f29e3);
-  *(uint32_t*)0x5f29cf = MAX_MATERIALS -1;
-  R_PatchMaterialHashTableEntry(0x5f2a2a);
-  R_PatchMaterialHashTableEntry(0x5f2b12);
-  *(uint32_t*)0x5f2b26 = 4 * MAX_MATERIALS;
-  *(uint32_t*)0x5f2ba7 = 4 * MAX_MATERIALS;
-  R_PatchMaterialHashTableEntry(0x5f2bae);
+  *(uint32_t*)0x5f2b26 = sizeof(materialHashTable);
+  *(uint32_t*)0x5f2ba7 = sizeof(materialHashTable);
 
-  R_PatchMaterialHashTableEntry(0x5f2d32);
-  *(uint32_t*)0x5f21fc = MAX_MATERIALS -1;
+  // Material_HashName: "% 2047" is compiled to a multiplication and a shift, this is the pair for 4095
+  *(uint32_t*)0x5f21e7 = 0x100101;
+  *(byte*)0x5f21f7 = 11;
+  *(uint32_t*)0x5f21fc = MAX_MATERIALS - 1;
+  *(uint32_t*)0x5f29cf = MAX_MATERIALS - 1; // hash table probe step
 
-  *(DWORD*)0x5F4E1B += 0x2000; //memset just rgp +0x2000 so debugger does not care about memset
-  *(DWORD*)0x5F4E15 -= 0x2000; //Memset smaller size
-  // --> I think memset() has to be hooked to reset our new array as well
+  WriteSymbol(0x621610, Material_Compare);
+  SetCall(0x5f4e1f, R_ClearMaterials);
 }
-
-*/
 
 Material *__cdecl Material_FromHandle(Material *handle)
 {

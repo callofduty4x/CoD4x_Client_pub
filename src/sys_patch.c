@@ -1090,7 +1090,7 @@ void Patch_Other(){
   SetCall(0x460613, Con_LinePrefix);
   SetCall(0x52D12D, __MSG_ReadBitsCompress_Server); //BufferOverflow fix
 
-//  R_PatchSortedMaterials();
+  R_PatchSortedMaterials();
 //  SetCall(0x55C402, unzSkipDataInCurrentFile_Stub);
 
 	SetCall(0x44B565, CL_FirstSnapshot);
