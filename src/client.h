@@ -635,6 +635,7 @@ void CL_InitCGame( netsrc_t src );
 void CL_SendPureChecksums();
 void REGPARM(1) LoadMapLoadscreen(const char* mapname);
 void CL_ShutdownAll();
+void __cdecl CL_ShutdownCGame(int localClientNum);
 void REGPARM(1) CL_ParseDownload( msg_t *msg );
 void CL_ParseWWWDownload( msg_t *msg);
 int CL_WWWDownloadLoop( );

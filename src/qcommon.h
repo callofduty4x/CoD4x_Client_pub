@@ -812,6 +812,7 @@ void DB_WritePureInfoString(char* info6, int maxsize, int iwdsumfeed);
 qboolean DB_FileExists(const char *fileName, int ff_dir);
 void DB_BuildOSPath(const char *filename, int ff_dir, int pathlen, char *path);
 void Com_ErrorCleanUp();
+void sub_5F6070();
 void sub_5F78A0();
 void CL_StartHunkUsers();
 void R_SyncRenderThread();

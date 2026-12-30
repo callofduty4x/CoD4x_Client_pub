@@ -216,6 +216,7 @@ bin_import sub_4EC880, 0x4EC880
 bin_import sub_4ECB70, 0x4ECB70
 bin_import DirectSoundCaptureCreate@12, 0x670296
 bin_import Com_ErrorCleanUp, 0x04FD030
+bin_import sub_5F6070, 0x5F6070
 bin_import sub_5F78A0, 0x5F78A0
 bin_import CL_StartHunkUsers, 0x046CC80
 bin_import R_SyncRenderThread, 0x05F78F0
@@ -255,6 +256,7 @@ bin_import sub_55A170, 0x55A170
 bin_import FS_Restart, 0x55ED10
 ;bin_import FS_ReferencedPakChecksums, 0x504480
 bin_import CL_InitCGame, 0x45BEF0
+bin_import CL_ShutdownCGame, 0x45B620
 bin_import Com_Restart, 0x5004C0
 bin_import CL_ShutdownAll, 0x469430
 bin_import __iw3mp_security_init_cookie, 0x67f189
