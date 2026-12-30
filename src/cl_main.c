@@ -8083,6 +8083,47 @@ void CL_CheckGameVersion()
 	}
 }
 
+/*
+==================
+CL_ShutdownCGameForModChange
+
+CG_Shutdown (0x440480) releases the script strings of the weapons only if fs_game is
+set, as only then the weapons were loaded from files and hold their own references.
+If cgame is still loaded when fs_game changes from empty to a mod, it releases strings
+it never took and the client hangs. So shut cgame down before fs_game changes.
+==================
+*/
+static void CL_ShutdownCGameForModChange( void ) {
+	const char *systemInfo;
+	char key[BIG_INFO_KEY];
+	char value[BIG_INFO_VALUE];
+
+	if ( com_sv_running->boolean )
+	{
+		return;
+	}
+
+	systemInfo = CL_GetConfigString(CS_SYSTEMINFO);
+	while ( 1 )
+	{
+		Info_NextPair( &systemInfo, key, value );
+		if ( !key[0] ) {
+			return;
+		}
+		if ( !Q_stricmp( key, "fs_game" ) ) {
+			break;
+		}
+	}
+
+	if ( Q_stricmp( value, fs_gameDirVar->string ) )
+	{
+		// same order as in CL_ShutdownAll
+		sub_5F6070(); // R_SyncRenderThread
+		R_WaitWorkerCmds();
+		CL_ShutdownCGame( 0 );
+	}
+}
+
 void CL_ParseGamestateLegacy( msg_t *msg ) {
 
 	int i, confIndex, newConfIndex, ccsNum, ccsmemlen, cstringmemlen;
@@ -8232,6 +8273,7 @@ void CL_ParseGamestateLegacy( msg_t *msg ) {
 		DB_SyncXAssets();
 	}
 
+	CL_ShutdownCGameForModChange();
 	CL_SystemInfoChanged();
 
 	cls.field_30491C |= fs_gameDirVar->modified;
@@ -8467,6 +8509,7 @@ void CL_ParseGamestateX( msg_t *msg ) {
 		DB_SyncXAssets();
 	}
 
+	CL_ShutdownCGameForModChange();
 	CL_SystemInfoChanged();
 
 	cls.field_30491C |= fs_gameDirVar->modified;
